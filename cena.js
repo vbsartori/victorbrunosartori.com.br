@@ -11,7 +11,7 @@ const COR = { sol: 0xff5a36, ouro: 0xffb52e, lilas: 0xb79cf0, chao: 0x24103a, ne
 let semente = 7; const ale = (a = 0, b = 1) => { semente = (semente * 16807) % 2147483647; return a + (b - a) * (semente / 2147483647); };
 const cena = new T.Scene(); cena.fog = new T.FogExp2(COR.nevoa, .0062);
 const cam = new T.PerspectiveCamera(52, 1, .3, 1200);
-cena.add(new T.HemisphereLight(0x8a6bd0, 0x1a0a2b, .5));
+const geral = new T.HemisphereLight(0x8a6bd0, 0x1a0a2b, .5); cena.add(geral);
 const tempo = { value: 0 };
 const RUIDO = 'float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float ru(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+vec2(1,1)),f.x),f.y);}float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*ru(p);p=p*2.03+17.;a*=.5;}return v;}';
 const PV = 'varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
@@ -26,18 +26,22 @@ const fosco = (cor, mais = {}) => new T.MeshStandardMaterial({ color: cor, rough
 
 /* céu, sol e estrelas acompanham a câmera */
 const ceu = new T.Group(); cena.add(ceu);
-const domo = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: tempo },
+const domo = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: tempo, a: { value: new T.Color(.045, .015, .10) }, b: { value: new T.Color(.21, .08, .35) }, c: { value: new T.Color(.86, .25, .24) }, d: { value: new T.Color(1, .62, .25) }, fl: { value: 0 } },
   vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'uniform float t;varying vec3 p;' + RUIDO + 'void main(){vec3 n=normalize(p);float h=n.y;vec3 a=vec3(.045,.015,.10),b=vec3(.21,.08,.35),c=vec3(.86,.25,.24),d=vec3(1.,.62,.25);float m=max(dot(n,vec3(0.,.05,-1.)),0.),s=pow(m,3.);vec3 k=mix(b,a,smoothstep(.05,.55,h));k=mix(k,mix(b,c,s),1.-smoothstep(-.02,.28,h));k=mix(k,d,s*s*(1.-smoothstep(0.,.15,h))*.8);if(h>.015){vec2 v=n.xz/(h+.12);float f=fb(v*1.15+vec2(t*.012,t*.004)),g=fb(v*1.15+vec2(t*.012,t*.004+.22));float o=smoothstep(.5,.86,f)*smoothstep(.015,.12,h)*(1.-smoothstep(.42,.8,h));float l=clamp((f-g)*3.2+.45,0.,1.);vec3 q=mix(vec3(.13,.05,.22),mix(vec3(.5,.2,.5),vec3(.98,.40,.38),s),l);k=mix(k,q,o*.62);k+=vec3(1.,.42,.2)*o*pow(m,14.)*.5;}k+=vec3(.32,.2,.5)*pow(fb(vec2(n.x*3.+n.y*4.,n.z*2.)),3.)*smoothstep(.3,.8,h);gl_FragColor=vec4(k,1.);}' });
+  fragmentShader: 'uniform float t,fl;uniform vec3 a,b,c,d;varying vec3 p;' + RUIDO + 'void main(){vec3 n=normalize(p);float h=n.y;float m=max(dot(n,vec3(0.,.05,-1.)),0.),s=pow(m,3.);vec3 k=mix(b,a,smoothstep(.05,.55,h));k=mix(k,mix(b,c,s),1.-smoothstep(-.02,.28,h));k=mix(k,d,s*s*(1.-smoothstep(0.,.15,h))*.8);if(h>.015){vec2 v=n.xz/(h+.12);float f=fb(v*1.15+vec2(t*.012,t*.004)),g=fb(v*1.15+vec2(t*.012,t*.004+.22));float o=smoothstep(.5,.86,f)*smoothstep(.015,.12,h)*(1.-smoothstep(.42,.8,h));float l=clamp((f-g)*3.2+.45,0.,1.);vec3 q=mix(a*1.6+b*.25,mix(b*1.7+vec3(.08,.05,.1),c*1.15+vec3(0.,.1,.08),s),l)+vec3(.55,.5,.8)*fl*(l+.2);k=mix(k,q,o*.62);k+=d*o*pow(m,14.)*.45;}k+=vec3(.32,.2,.5)*pow(fb(vec2(n.x*3.+n.y*4.,n.z*2.)),3.)*smoothstep(.3,.8,h);gl_FragColor=vec4(k+vec3(.20,.16,.34)*fl,1.);}' });
 ceu.add(new T.Mesh(new T.SphereGeometry(700, 48, 32), domo));
 const discoSol = new T.Mesh(new T.CircleGeometry(46, 48), new T.MeshBasicMaterial({ color: 0xffc56b, fog: false })); discoSol.position.set(0, 34, -640); ceu.add(discoSol);
 const fulgor = brilho(0xffa060, 1, .5); fulgor.scale.set(620, 26, 1); fulgor.position.set(0, 34, -628); ceu.add(fulgor);
 /* o céu também ilumina metais e vidros */
 { const so = new T.Scene(); so.add(new T.Mesh(new T.SphereGeometry(100, 32, 16), domo)); const bola = new T.Mesh(new T.CircleGeometry(9, 24), new T.MeshBasicMaterial({ color: 0xffd08a })); bola.position.set(0, 9, -90); so.add(bola); const pm = new T.PMREMGenerator(R); const cubo = new T.WebGLCubeRenderTarget(128), cc = new T.CubeCamera(.1, 300, cubo); cc.update(R, so); cena.environment = pm.fromCubemap(cubo.texture).texture; pm.dispose(); }
 const auraSol = brilho(0xff7a3c, 330, .6); auraSol.position.set(0, 34, -630); ceu.add(auraSol);
+/* a lua aparece na cidade e some antes do amanhecer */
+const lua = new T.Mesh(new T.CircleGeometry(21, 40), new T.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { e: { value: 0 } }, vertexShader: PV, fragmentShader: 'uniform float e;varying vec2 q;' + RUIDO + 'void main(){float v=fb(q*5.+3.);gl_FragColor=vec4(mix(vec3(.72,.74,.92),vec3(1.,.98,.94),smoothstep(.3,.65,v)),e);}' })); lua.position.set(80, 205, -575); lua.lookAt(0, 0, 0); ceu.add(lua);
+const auraLua = brilho(0x8fa0ff, 210, 0); auraLua.position.set(80, 205, -570); ceu.add(auraLua);
+let estrelas;
 { const p = []; for (let i = 0; i < 1100; i++) { const a = ale(0, 6.283), y = ale(.16, 1), r = Math.sqrt(1 - y * y); p.push(Math.cos(a) * r * 660, y * 660, Math.sin(a) * r * 660); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  ceu.add(new T.Points(g, new T.PointsMaterial({ color: 0xe9dcff, size: 2.1, sizeAttenuation: false, fog: false, transparent: true, opacity: .8 }))); }
+  estrelas = new T.Points(g, new T.PointsMaterial({ color: 0xe9dcff, size: 2.1, sizeAttenuation: false, fog: false, transparent: true, opacity: .8 })); ceu.add(estrelas); }
 
 /* terreno: vale plano no meio, morros dos lados */
 { const g = new T.PlaneGeometry(420, 720, 96, 160); g.rotateX(-Math.PI / 2); const p = g.attributes.position;
@@ -171,9 +175,31 @@ const naRota = [.06, .1, .2, .3, .38, .5, .6, .8, 1];
 const lado = [0, .5, 1, .4, 1, .3, 1, .4, 1.25];
 const entre = (l, t) => { const x = Math.min(Math.max(t, 0), .9999) * (l.length - 1), i = Math.floor(x); return l[i] + (l[i + 1] - l[i]) * (x - i); };
 
+/* a luz da viagem: o sol se põe na rua, é noite na cidade e na usina, e amanhece nos dados */
+const hora = { a: [0x0c041a, 0x1a0a36, 0x03061c, 0x050a26, 0x1b1750], b: [0x361459, 0x5a1f5c, 0x0d1747, 0x14285c, 0x6a3a86], c: [0xdb403d, 0xf25a2e, 0x29388f, 0x2c6a94, 0xd8604c], d: [0xff9e40, 0xffb545, 0x4a62c8, 0x62b8c4, 0xe8995a], n: [0x3a1a55, 0x58264f, 0x0f1440, 0x16295a, 0x6d3a6a], p: [0xff7a45, 0xff8b3d, 0x5a6ee0, 0x6fb4d8, 0xffa05c] };
+for (const k in hora) hora[k] = hora[k].map(x => new T.Color(x));
+const quanto = { sol: [34, 15, -70, -58, 62], aura: [.6, .75, .12, .1, .26], ast: [.7, .35, 1, .9, .15], lua: [0, 0, 1, .55, 0], poente: [1.5, 1.8, .75, 1.1, 1.7], geral: [.5, .55, .42, .6, .7] };
+const mistura = (alvo, l, p) => { const x = Math.min(Math.max(p, 0), .9999) * 4, i = Math.floor(x); return alvo.copy(l[i]).lerp(l[i + 1], x - i); };
+const luzDaHora = p => { const u = domo.uniforms; for (const k of ['a', 'b', 'c', 'd']) mistura(u[k].value, hora[k], p); mistura(cena.fog.color, hora.n, p); mistura(poente.color, hora.p, p);
+  poente.intensity = entre(quanto.poente, p); geral.intensity = entre(quanto.geral, p) + relampago * 1.6; u.fl.value = relampago; estrelas.material.opacity = entre(quanto.ast, p); const e = entre(quanto.lua, p); lua.material.uniforms.e.value = e; auraLua.material.opacity = e * .55;
+  const a = entre(quanto.aura, p); auraSol.material.opacity = a; fulgor.material.opacity = a * .8; discoSol.position.y = auraSol.position.y = fulgor.position.y = entre(quanto.sol, p); };
+/* um toque na cena solta um raio da corrente até o ponto tocado */
+let relampago = 0, golpe = 0; const ng = 4, gs = 16, golpeG = new T.BufferGeometry(); golpeG.setAttribute('position', new T.BufferAttribute(new Float32Array(ng * gs * 6), 3));
+const golpeL = new T.LineSegments(golpeG, new T.LineBasicMaterial({ color: 0xfff0dc, transparent: true, blending: T.AdditiveBlending, depthWrite: false, depthTest: false, fog: false })); golpeL.frustumCulled = false; golpeL.visible = false; cena.add(golpeL);
+const contas = Array.from({ length: 26 }, () => { const s = brilho(0xff9a5c, 1, 0); s.material.depthTest = false; s.visible = false; cena.add(s); return s; }), impacto = brilho(0xffe2b8, 1, 0); impacto.material.depthTest = false; cena.add(impacto);
+const fimG = V(0, 0, 0), dirG = V(0, 0, 0);
+const soltar = (cx, cy) => { const r = tela.getBoundingClientRect(); dirG.set((cx - r.left) / W * 2 - 1, 1 - (cy - r.top) / H * 2, .5).unproject(cam).sub(cam.position).normalize(); const D = Math.min(Math.max(faisca.position.distanceTo(cam.position), 9), 45); fimG.copy(cam.position).addScaledVector(dirG, D); golpe = 1; relampago = 1; if (fimG.y < .3 && dirG.y < 0) fimG.copy(cam.position).addScaledVector(dirG, Math.max((cam.position.y - .3) / -dirG.y, 4)); pedir(); };
+const desenhaGolpe = () => { const on = golpe > .02; golpeL.visible = on; for (const s of contas) s.visible = on; impacto.visible = on; if (!on) { golpe = 0; relampago = 0; return; }
+  const v = golpeG.attributes.position, A = faisca.position, L = A.distanceTo(fimG), esc = fimG.distanceTo(cam.position) / 30; let n = 0;
+  for (let g = 0; g < ng; g++) { let x = A.x, y = A.y, z = A.z; for (let i = 1; i <= gs; i++) { const t = i / gs, j = L * .07 * Math.sin(Math.PI * t) * (g ? 1.7 : 1), X = A.x + (fimG.x - A.x) * t + (Math.random() - .5) * j * 2, Y = A.y + (fimG.y - A.y) * t + (Math.random() - .5) * j * 2, Z = A.z + (fimG.z - A.z) * t; v.setXYZ(n++, x, y, z); v.setXYZ(n++, X, Y, Z); if (!g) { for (let q = 0; q < 2; q++) { const s = contas[((i - 1) * 2 + q) % 26], m = q / 2; s.position.set(x + (X - x) * m, y + (Y - y) * m, z + (Z - z) * m); s.scale.setScalar(3.4 * esc); s.material.opacity = golpe * .55; } } x = X; y = Y; z = Z; } }
+  v.needsUpdate = true; golpeL.material.opacity = Math.min(golpe * 1.6, 1); impacto.position.copy(fimG); impacto.scale.setScalar((7 + 9 * (1 - golpe)) * esc); impacto.material.opacity = golpe; lampada.intensity += golpe * 9; golpe *= .9; relampago = golpe > .55 || Math.random() < .5 ? golpe * .85 : golpe * .15; };
+if (!calmo) viagem.addEventListener('click', e => { if (!e.target.closest('a,button')) soltar(e.clientX, e.clientY); });
+/* abertura: a câmera chega enquanto a cidade acende */
+let nasceu = 0;
+
 let W = 1, H = 1, comp = null, dpr = 1, teto = 1.75;
-const tamanho = () => { W = tela.clientWidth; H = tela.clientHeight; const cel = W < 760; dpr = Math.min(devicePixelRatio || 1, cel ? 1.5 : 1.75, teto); R.setPixelRatio(dpr); R.setSize(W, H, false); cam.aspect = W / H; cam.fov = cel ? 66 : 52; cam.updateProjectionMatrix(); agua.material.uniforms.e.value = H * dpr / 700;
-  if (!cel && R.capabilities.isWebGL2 && T.UnrealBloomPass && comp !== false) { if (!comp) { comp = new T.EffectComposer(R, new T.WebGLMultisampleRenderTarget(W, H, { format: T.RGBAFormat })); comp.addPass(new T.RenderPass(cena, cam)); comp.addPass(new T.UnrealBloomPass(new T.Vector2(W / 2, H / 2), .34, .5, .8)); } if (!raiosSol) { raiosSol = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, sol: { value: new T.Vector2(.5, .5) }, f: { value: 1 }, t: { value: 0 } }, vertexShader: PV, fragmentShader: 'uniform sampler2D tDiffuse;uniform vec2 sol;uniform float f,t;varying vec2 q;float r(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);}void main(){vec2 c=q-.5;float o=dot(c,c);vec3 k=vec3(texture2D(tDiffuse,q-c*o*.012).r,texture2D(tDiffuse,q).g,texture2D(tDiffuse,q+c*o*.012).b);if(f>.01){vec2 d=(q-sol)/26.*.82,p=q-d*r(q+t);float w=1.;vec3 g=vec3(0.);for(int i=0;i<26;i++){vec3 a=texture2D(tDiffuse,clamp(p,0.,1.)).rgb;g+=a*smoothstep(.72,1.1,dot(a,vec3(.5,.4,.1)))*w;w*=.955;p-=d;}k+=g*f*vec3(1.,.66,.42)*.03;}k=mix(k,k*k*(3.-2.*k),.22);k*=1.-o*.62;k+=(r(q*1.7+t)-.5)*.018;gl_FragColor=vec4(k,1.);}' }); comp.addPass(raiosSol); } comp.setPixelRatio(dpr); comp.setSize(W, H); } };
+const tamanho = () => { W = tela.clientWidth; H = tela.clientHeight; const cel = W < 760; dpr = Math.min(devicePixelRatio || 1, cel ? 1.6 : 1.75, teto); R.setPixelRatio(dpr); R.setSize(W, H, false); cam.aspect = W / H; cam.fov = cel ? 66 : 52; cam.updateProjectionMatrix(); agua.material.uniforms.e.value = H * dpr / 700;
+  if (R.capabilities.isWebGL2 && T.UnrealBloomPass && comp !== false) { if (!comp) { comp = new T.EffectComposer(R, new T.WebGLMultisampleRenderTarget(W, H, { format: T.RGBAFormat })); comp.addPass(new T.RenderPass(cena, cam)); comp.addPass(new T.UnrealBloomPass(new T.Vector2(W / 2, H / 2), .34, .5, .8)); } if (!raiosSol) { raiosSol = new T.ShaderPass({ uniforms: { tDiffuse: { value: null }, sol: { value: new T.Vector2(.5, .5) }, f: { value: 1 }, t: { value: 0 } }, vertexShader: PV, fragmentShader: 'uniform sampler2D tDiffuse;uniform vec2 sol;uniform float f,t;varying vec2 q;float r(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5);}void main(){vec2 c=q-.5;float o=dot(c,c);vec3 k=vec3(texture2D(tDiffuse,q-c*o*.012).r,texture2D(tDiffuse,q).g,texture2D(tDiffuse,q+c*o*.012).b);if(f>.01){vec2 d=(q-sol)/26.*.82,p=q-d*r(q+t);float w=1.;vec3 g=vec3(0.);for(int i=0;i<26;i++){vec3 a=texture2D(tDiffuse,clamp(p,0.,1.)).rgb;g+=a*smoothstep(.72,1.1,dot(a,vec3(.5,.4,.1)))*w;w*=.955;p-=d;}k+=g*f*vec3(1.,.66,.42)*.03;}k=mix(k,k*k*(3.-2.*k),.22);k*=1.-o*.62;k+=(r(q*1.7+t)-.5)*.018;gl_FragColor=vec4(k,1.);}' }); comp.addPass(raiosSol); } comp.setPixelRatio(dpr); comp.setSize(W, H); } };
 addEventListener('resize', () => { tamanho(); pedir(); });
 
 const secoes = [...viagem.querySelectorAll('section')];
@@ -188,12 +214,12 @@ const semReflexo = () => { reflexo = false; const x = new T.DataTexture(new Uint
 const desenhar = t => {
   const alvoP = pausa(lerRolagem()); atual = calmo || window.cenaFixa ? alvoP : atual + (alvoP - atual) * .085; if (Math.abs(alvoP - atual) < 1e-5) atual = alvoP; const p = Math.min(atual, .99999);
   sx += (mx - sx) * .05; sy += (my - sy) * .05;
-  olho.getPoint(p, a1); mira.getPoint(p, a2); cam.position.copy(a1); cam.position.x += sx * 5; cam.position.y += -sy * 2.5; cam.lookAt(a2);
+  olho.getPoint(p, a1); mira.getPoint(p, a2); cam.position.copy(a1); cam.position.x += sx * 5; cam.position.y += -sy * 2.5; if (!calmo && !window.cenaFixa) { nasceu = nasceu || t; const k = Math.max(1 - (t - nasceu) / 3.2, 0), e = k * k * k; cam.position.z += e * 34; cam.position.y += e * 13; } cam.lookAt(a2); if (W < 760) { const k = Math.min(Math.max((p - .8) / .2, 0), 1), f = 66 + 15 * k * k * (3 - 2 * k); if (Math.abs(cam.fov - f) > .05) { cam.fov = f; cam.updateProjectionMatrix(); } }
   const l = entre(lado, p), cel = W < 760; cam.setViewOffset(W, H, cel ? 0 : -W * .17 * l, cel ? H * (.04 + .17 * l) : 0, W, H);
   ceu.position.set(cam.position.x, 0, cam.position.z);
-  discoSol.position.y = auraSol.position.y = fulgor.position.y = 34 + p * 22;
+  luzDaHora(p);
   const u = entre(naRota, p); fluxo.u.value = u; fluxo.t.value = t; rota.getPointAt(u, faisca.position); miolo.position.copy(faisca.position); const perto = Math.min(Math.max(faisca.position.distanceTo(cam.position) / 48, .3), 1) * (1 - .75 * Math.min(Math.max((p - .9) / .1, 0), 1)); faisca.scale.setScalar((8 + Math.sin(t * 9) * .8) * perto); miolo.scale.setScalar(3 * perto); clarao.scale.set(46 * perto, 1.4 * perto, 1); clarao.position.copy(faisca.position); lampada.position.copy(faisca.position); lampada.intensity = 1.9 + Math.sin(t * 13) * .35; fagulhas.position.copy(faisca.position);
-  if (t - ultRaio > .07) { ultRaio = t; const v = raiosG.attributes.position; let n = 0; for (let i = 0; i < nr; i++) { let x = 0, y = 0, z = 0; const a = Math.random() * 6.283, b = Math.random() * 2 - 1, L = .28 + Math.random() * .3; for (let k = 0; k < ns; k++) { v.setXYZ(n++, x, y, z); x += Math.cos(a) * L + (Math.random() - .5) * .5; y += b * L + (Math.random() - .5) * .5; z += Math.sin(a) * L + (Math.random() - .5) * .5; v.setXYZ(n++, x, y, z); } } v.needsUpdate = true; } raios.position.copy(faisca.position);
+  if (t - ultRaio > .07) { ultRaio = t; const v = raiosG.attributes.position; let n = 0; for (let i = 0; i < nr; i++) { let x = 0, y = 0, z = 0; const a = Math.random() * 6.283, b = Math.random() * 2 - 1, L = .28 + Math.random() * .3; for (let k = 0; k < ns; k++) { v.setXYZ(n++, x, y, z); x += Math.cos(a) * L + (Math.random() - .5) * .5; y += b * L + (Math.random() - .5) * .5; z += Math.sin(a) * L + (Math.random() - .5) * .5; v.setXYZ(n++, x, y, z); } } v.needsUpdate = true; } raios.position.copy(faisca.position); desenhaGolpe();
   chao.visible = p < .83; lago.visible = p > .8; for (const m of [chao, lago]) { const q = m.material.uniforms; q.t.value = t; q.luz.value.copy(faisca.position); }
   if (p < .62) { const v = luzesG.attributes.position; carros.forEach((c, i) => { const z = c.d > 0 ? 38 - (c.z + t * c.v) % 235 : -197 + (c.z + t * c.v) % 235, x = c.d * 1.75, f = -c.d; ob.scale.set(1.5, .5, 3.7); ob.position.set(x, .62, z); ob.updateMatrix(); lataria.setMatrixAt(i * 2, ob.matrix); ob.scale.set(1.2, .45, 1.9); ob.position.set(x, 1.1, z - f * .2); ob.updateMatrix(); lataria.setMatrixAt(i * 2 + 1, ob.matrix); for (let k = 0; k < 4; k++) v.setXYZ(i * 4 + k, x + (k % 2 ? .5 : -.5), .65, z + f * (k < 2 ? 1.85 : -1.85)); }); lataria.instanceMatrix.needsUpdate = v.needsUpdate = true; } lataria.visible = luzes.visible = p < .62;
   for (const s of nevoas) s.position.x = s.userData.x + Math.sin(t * .07 + s.position.z) * 7;
@@ -206,14 +232,14 @@ const desenhar = t => {
     pares.forEach((i, j) => { for (let c = 0; c < 3; c++) elosP[j * 3 + c] = nosP[i * 3 + c]; }); nosG.attributes.position.needsUpdate = elosG.attributes.position.needsUpdate = true;
     elosM.uniforms.e.value = e; plasma.scale.setScalar(.01 + e * (1 + Math.sin(t * 2.4) * .03)); aneis.forEach((a, i) => a.rotation.z = t * (.1 + i * .04)); nos.rotation.y = elos.rotation.y = t * .14; nucleo.rotation.set(t * .3, t * .4, 0); nucleo.scale.setScalar(.01 + e); aura.material.opacity = .3 * e; aura.scale.setScalar(24 + Math.sin(t * 2) * 2);
     for (const s of placas) { const a = s.userData.a + t * .22; s.position.set(Math.cos(a) * 15, Math.sin(a * 2) * 3.5, Math.sin(a) * 15); s.material.opacity = e * (.62 + .38 * Math.sin(a)); } }
-  if (raiosSol && comp) { a3.copy(discoSol.position).add(ceu.position).project(cam); raiosSol.uniforms.sol.value.set(a3.x * .5 + .5, a3.y * .5 + .5); raiosSol.uniforms.f.value = calmo ? .5 : 1; raiosSol.uniforms.t.value = t % 10; }
+  if (raiosSol && comp) { a3.copy(discoSol.position).add(ceu.position).project(cam); raiosSol.uniforms.sol.value.set(a3.x * .5 + .5, a3.y * .5 + .5); raiosSol.uniforms.f.value = W < 760 || p > .32 && p < .8 ? 0 : p > .8 ? .35 : calmo ? .5 : 1; comp.passes[1].strength = (W < 760 ? .27 : .34) * (p > .8 ? 1 - (p - .8) * 2.8 : 1); raiosSol.uniforms.t.value = t % 10; }
   fagulhas.material.uniforms.e.value = H * dpr / 700;
-  comp ? comp.render() : R.render(cena, cam);
+  comp ? comp.render() : R.render(cena, cam); document.documentElement.classList.add("ligada");
 };
 /* só desenha com a cena à vista; se o aparelho não acompanha, alivia */
 let visivel = true;
 const passo = ms => { quadro = 0; if (!visivel || document.hidden) return; desenhar(calmo ? 0 : ms / 1000);
-  const d = ms - ultimo; ultimo = ms; if (d > 34 && d < 400 && !window.cenaFixa) lentos++; else if (lentos) lentos -= .5; if (lentos > 40) { lentos = -30; if (dpr > 1.2) { teto = 1.15; tamanho(); } else if (reflexo) semReflexo(); else if (comp) comp = false; }
+  const d = ms - ultimo; ultimo = ms; if (d > 34 && d < 400 && !window.cenaFixa) lentos++; else if (lentos) lentos -= .5; if (lentos > 40) { lentos = -30; if (comp && W < 760) comp = false; else if (dpr > 1.2) { teto = 1.15; tamanho(); } else if (reflexo) semReflexo(); else if (comp) comp = false; }
   if (!calmo) pedir(); };
 const pedir = () => { if (!quadro) quadro = requestAnimationFrame(passo); };
 new IntersectionObserver(e => { visivel = e[e.length - 1].isIntersecting; if (visivel) pedir(); }).observe(viagem);
